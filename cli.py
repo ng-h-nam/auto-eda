@@ -11,6 +11,7 @@ from rich.table import Table
 from core.advisor import generate_recommendations
 from core.loader import DatasetLoadError, load_csv
 from core.profiler import classify_columns, get_missing_report, get_overview
+from core.reporter import generate_markdown_report
 from core.stats import (
     categorical_summary,
     compute_correlation,
@@ -55,6 +56,12 @@ def inspect(
         "--target",
         "-t",
         help="Optional target column name to check class imbalance",
+    ),
+    output: Optional[Path] = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help="Optional path to save a Markdown report (e.g., report.md)",
     ),
 ) -> None:
     """Inspect a CSV dataset and print overview, stats, and preprocessing tips."""
@@ -202,6 +209,21 @@ def inspect(
         console.print(advisor_table)
     else:
         console.print("[green]No major preprocessing issues detected![/green]")
+
+    if output is not None:
+        report_md = generate_markdown_report(
+            meta=meta,
+            overview=overview,
+            col_types=col_types,
+            missing_df=missing_df,
+            outliers_df=outliers_df,
+            high_corr_pairs=high_corr_pairs,
+            tips=tips,
+            outlier_method=method,
+            corr_method=corr,
+        )
+        output.write_text(report_md, encoding="utf-8")
+        console.print(f"[bold green]Saved Markdown report to:[/bold green] {output}")
 
 if __name__ == "__main__":
     app()

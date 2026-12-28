@@ -11,6 +11,7 @@ import streamlit as st
 from core.advisor import generate_recommendations
 from core.loader import DatasetLoadError, load_csv
 from core.profiler import classify_columns, get_missing_report, get_overview
+from core.reporter import generate_markdown_report
 from core.stats import (
     categorical_summary,
     compute_correlation,
@@ -313,3 +314,26 @@ with tab_advisor:
                 st.warning(msg)
             else:
                 st.info(msg)
+
+report_md = generate_markdown_report(
+    meta=meta,
+    overview=overview,
+    col_types=col_types,
+    missing_df=missing_df,
+    outliers_df=outliers_df,
+    high_corr_pairs=high_corr_pairs,
+    tips=tips,
+    outlier_method=outlier_method,
+    corr_method=corr_method,
+)
+
+with st.sidebar:
+    st.divider()
+    st.header("3. Export")
+    st.download_button(
+        label="Download Markdown Report (.md)",
+        data=report_md,
+        file_name=f"{Path(filename).stem}_eda_report.md",
+        mime="text/markdown",
+        use_container_width=True,
+    )
