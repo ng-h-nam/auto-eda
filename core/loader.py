@@ -46,6 +46,34 @@ def _detect_delimiter(sample_text: str) -> str:
     best_delim = max(counts, key=counts.get)
     return best_delim if counts[best_delim] > 0 else ","
 
+def _parse_datetime_columns(
+    df: pd.DataFrame,
+    threshold: float = 0.8,
+) -> tuple[pd.DataFrame, list[str]]:
+    """Auto-detect and convert string columns that look like datetimes."""
+    parsed_cols: list[str] = []
+    df = df.copy()
+
+    for col in df.columns:
+        series = df[col]
+        # Only inspect text columns (skip numeric, bool, existing datetime)
+        if not (pd.api.types.is_object_dtype(series) or pd.api.types.is_string_dtype(series)):
+            continue
+
+        non_null = series.dropna()
+        if non_null.empty:
+            continue
+
+        # Test on a small sample first for speed on large datasets
+        sample = non_null.head(200)
+        parsed_sample = pd.to_datetime(sample, errors="coerce", format="mixed")
+        valid_ratio = parsed_sample.notna().mean()
+
+        if valid_ratio >= threshold:
+            df[col] = pd.to_datetime(series, errors="coerce", format="mixed")
+            parsed_cols.append(col)
+
+    return df, parsed_cols
 
 def load_csv(file_source: FileSource) -> tuple[pd.DataFrame, dict]:
     raw, name, size_mb = _read_raw_bytes(file_source)
@@ -60,6 +88,8 @@ def load_csv(file_source: FileSource) -> tuple[pd.DataFrame, dict]:
             if len(df.columns) == 0:
                 raise DatasetLoadError("The CSV file contains no data columns.")
 
+            df, parsed_dates = _parse_datetime_columns(df)
+
             metadata = {
                 "filename": name,
                 "size_mb": size_mb,
@@ -67,6 +97,7 @@ def load_csv(file_source: FileSource) -> tuple[pd.DataFrame, dict]:
                 "encoding": encoding,
                 "delimiter": delimiter,
                 "is_empty_rows": df.empty,
+                "parsed_dates": parsed_dates,
             }
             return df, metadata
 
@@ -75,7 +106,3 @@ def load_csv(file_source: FileSource) -> tuple[pd.DataFrame, dict]:
             continue
         except pd.errors.EmptyDataError as exc:
             raise DatasetLoadError("The CSV file contains no data.") from exc
-
-    raise DatasetLoadError(
-        f"Could not read '{name}' using encodings {ENCODINGS}. Last error: {last_error}"
-    )

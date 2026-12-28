@@ -1,0 +1,5 @@
+session_id,source,events,conversion_rate
+S-001,web,120,0.08
+S-002,store,85,0.05
+S-002,store,85,0.05
+S-003,partner,44,0.11
